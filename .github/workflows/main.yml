@@ -16,8 +16,6 @@ jobs:
       - name: Extract ZIP
         run: |
           unzip -o notro-combat-ar-app.zip -d project
-          cd project
-          ls -la
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -31,27 +29,41 @@ jobs:
           java-version: 17
 
       - name: Install dependencies
-        run: |
-          cd project
-          npm install
+        working-directory: project/notro-combat-ar-app
+        run: npm install
 
-      - name: Prepare Web Assets
+      - name: Prepare Android
+        working-directory: project/notro-combat-ar-app
         run: |
-          cd project
-          mkdir -p www
-          if [ -f index.html ]; then
-            cp index.html www/index.html
-          fi
+          npx cap add android
 
-      - name: Setup Capacitor Android
+      - name: Configure Nearby
+        working-directory: project/notro-combat-ar-app
         run: |
-          cd project
-          npx cap add android || true
-          npx cap sync android
+          D=android/app/src/main/java/com/notro/combatar
+          mkdir -p $D
+          cp native/NearbyPlugin.java native/MainActivity.java $D/
+
+          sed -i "/dependencies {/a\    implementation 'com.google.android.gms:play-services-nearby:19.3.0'" android/app/build.gradle
+
+          M=android/app/src/main/AndroidManifest.xml
+          PERMS=""
+          for p in CAMERA ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION ACCESS_WIFI_STATE CHANGE_WIFI_STATE BLUETOOTH_SCAN BLUETOOTH_ADVERTISE BLUETOOTH_CONNECT NEARBY_WIFI_DEVICES; do
+            PERMS="$PERMS<uses-permission android:name=\"android.permission.$p\" />\n    "
+          done
+
+          sed -i "s#<application#$PERMS<uses-feature android:name=\"android.hardware.camera\" android:required=\"false\" />\n    <application#" $M
+
+          sed -i 's#<activity#<activity android:screenOrientation="sensorLandscape"#' $M
+
+      - name: Sync Capacitor
+        working-directory: project/notro-combat-ar-app
+        run: npx cap sync android
 
       - name: Build APK
+        working-directory: project/notro-combat-ar-app
         run: |
-          cd project/android
+          cd android
           chmod +x gradlew
           ./gradlew assembleDebug
 
@@ -59,4 +71,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: NoTrO-Combat-AR-apk
-          path: project/android/app/build/outputs/apk/debug/app-debug.apk
+          path: project/notro-combat-ar-app/android/app/build/outputs/apk/debug/app-debug.apk
