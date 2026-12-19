@@ -1,0 +1,62 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Extract ZIP
+        run: |
+          unzip -o notro-combat-ar-app.zip -d project
+          cd project
+          ls -la
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install dependencies
+        run: |
+          cd project
+          npm install
+
+      - name: Prepare Web Assets
+        run: |
+          cd project
+          mkdir -p www
+          if [ -f index.html ]; then
+            cp index.html www/index.html
+          fi
+
+      - name: Setup Capacitor Android
+        run: |
+          cd project
+          npx cap add android || true
+          npx cap sync android
+
+      - name: Build APK
+        run: |
+          cd project/android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: NoTrO-Combat-AR-apk
+          path: project/android/app/build/outputs/apk/debug/app-debug.apk
